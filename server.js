@@ -1,27 +1,116 @@
- import express from "express";
+// ebd bn'b: the listings API (Lab 5 - MongoDB & Mongoose)
+
+import express from "express";
+import { connectDB } from "./db.js";
+import {
+  getAllListings,
+  getListingById,
+  addListing,
+  updateListing,
+  removeListing,
+} from "./models/Listing.js";
+import dns from "node:dns";
+
+dns.setServers(["8.8.8.8", "1.1.1.1"]);
+
+
 const app = express();
 
-// Our fake database for now: a plain array that lives in memory
-const listings = [
- { id: 1, title: "Nile View Apartment", pricePerNight: 85 },
- { id: 2, title: "Beach House", pricePerNight: 140 },
- { id: 3, title: "Desert Eco-Lodge", pricePerNight: 60 },
-];
-//first endpoint
-app.get("/api/listings", (req, res) => { res.json(listings); }); 
+// ========== MIDDLEWARE ==========
 
-//second endpoint
-app.get("/api/listings/:id", (req, res) => {
- const id = Number(req.params.id); // URL params are always strings
- const listing = listings.find((listing) => listing.id === id);
- if (!listing) {
- return res.status(404).json({ error: "Listing not found" });
- }
- res.json(listing);
+app.use((req, res, next) => {
+  console.log(req.method, req.url);
+  next();
 });
 
+app.use(express.json());
+
+// ========== DATABASE ==========
+
+
+
+// ========== MODEL ==========
+
+
+
+// ========== CONTROLLERS ==========
+
+async function handleGetAll(req, res) {
+  res.json(await getAllListings());
+}
+
+async function handleGetOne(req, res) {
+  const listing = await getListingById(req.params.id);
+
+  if (!listing) {
+    return res.status(404).json({
+      error: "Listing not found",
+    });
+  }
+
+  res.json(listing);
+}
+
+async function handleCreate(req, res) {
+  const data = req.body || {};
+
+  if (!data.title || !data.pricePerNight) {
+    return res.status(400).json({
+      error: "title and pricePerNight are required",
+    });
+  }
+
+  res.status(201).json(await addListing(data));
+}
+
+async function handleUpdate(req, res) {
+  const data = req.body || {};
+
+  if (!data.title || !data.pricePerNight) {
+    return res.status(400).json({
+      error: "title and pricePerNight are required",
+    });
+  }
+
+  const listing = await updateListing(req.params.id, data);
+
+  if (!listing) {
+    return res.status(404).json({
+      error: "Listing not found",
+    });
+  }
+
+  res.json(listing);
+}
+
+async function handleDelete(req, res) {
+  const listing = await removeListing(req.params.id);
+
+  if (!listing) {
+    return res.status(404).json({
+      error: "Listing not found",
+    });
+  }
+
+  res.status(204).end();
+}
+
+// ========== ROUTES ==========
+
+app.get("/", (req, res) => {
+  res.send("Welcome to ebd bn'b");
+});
+
+app.get("/api/listings", handleGetAll);
+app.get("/api/listings/:id", handleGetOne);
+app.post("/api/listings", handleCreate);
+app.put("/api/listings/:id", handleUpdate);
+app.delete("/api/listings/:id", handleDelete);
+
+// ========== START ==========
+
+await connectDB();
 
 app.listen(3000, () => {
- console.log("Server running on http://localhost:3000");
+  console.log("Server running on http://localhost:3000");
 });
- 
